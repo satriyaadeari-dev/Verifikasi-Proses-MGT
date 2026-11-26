@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ekspor data lama</title>
+<style>body{font-family:sans-serif;max-width:560px;margin:24px auto;padding:0 16px}button{padding:12px 18px;font-size:16px;border-radius:10px;border:0;background:#b8892e;color:#fff;font-weight:700}pre{background:#f3f3f3;padding:12px;border-radius:8px;white-space:pre-wrap}</style></head><body>
+<h2>Ekspor data aplikasi lama</h2><p>Mengambil <b>semua</b> data dari database lama satu kali (membaca sekitar jumlah total data), lalu mengunduhnya sebagai berkas JSON.</p>
+<button id="b">Ambil dan unduh JSON</button><pre id="o"></pre>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const FB={apiKey:"AIzaSyCB43Fn8HU6DLvJAHmq5WWLfeqydhvlb0M",authDomain:"verifikasi-proses-produksi.firebaseapp.com",projectId:"verifikasi-proses-produksi",storageBucket:"verifikasi-proses-produksi.firebasestorage.app",messagingSenderId:"656698900940",appId:"1:656698900940:web:7c97d6bdb8cc25d9599d69"};
+document.getElementById('b').onclick=async()=>{const o=document.getElementById('o');o.textContent='Memuat...';
+try{firebase.initializeApp(FB);const sn=await firebase.firestore().collection('verifikasi').get();const docs=sn.docs.map(d=>({id:d.id,...d.data()})),c={};docs.forEach(d=>c[d.lokasi]=(c[d.lokasi]||0)+1);
+o.textContent='Total '+docs.length+' data\n'+Object.entries(c).map(([k,v])=>k+': '+v).join('\n');
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'verifikasi',exported:new Date().toISOString(),docs})],{type:'application/json'}));a.download='data-lama-semua-lokasi.json';a.click()}catch(e){o.textContent='Gagal: '+(e.message||e)}};
+</script></body></html>
