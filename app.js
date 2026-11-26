@@ -19,12 +19,12 @@ const durBlank=()=>Array.from({length:15},()=>['','','']),osBlank=()=>Array.from
 const blank=()=>({laporan:'',lokasi:CFG.loc||'',tanggal:today(),waktu:'',verifikator:'',brand:CFG.loc?AUTO[CFG.loc][0]:'',periode:'',blok:CFG.loc?String(AUTO[CFG.loc][1]):'',idn:'',sampel:'',reject:'',note:'',poin:{},os:osBlank(),prem:premBlank(),hari:'',ids:['','',''],dur:durBlank()});
 let rows=[],tab='input',F=blank(),editId=null,delId=null,grp='lokasi',rgrp='lokasi',df={from:'',to:'',lokasi:'',ver:'',batch:'',lap:'',q:''},nflt='',flt={from:'',to:'',lokasi:'',q:''},col=null;
 try{rows=JSON.parse(localStorage.getItem(KP+'cache')||'[]')}catch(e){}
-let ct;const cache=()=>{const w=()=>{try{localStorage.setItem(KP+'cache',JSON.stringify(col?rows.filter(r=>r.owner===devId&&r.tanggal>=ago(6)):rows))}catch(e){}};clearTimeout(ct);if(col)ct=setTimeout(w,1500);else w()};
+let ct;const cache=()=>{const w=()=>{try{localStorage.setItem(KP+'cache',JSON.stringify(rows))}catch(e){}};clearTimeout(ct);if(col)ct=setTimeout(w,1500);else w()};
 function toast(m,ms){const t=document.getElementById('toast');t.innerHTML='<div class="toast">'+esc(m)+'</div>';clearTimeout(toast.i);toast.i=setTimeout(()=>t.innerHTML='',ms||2800)}
 let stOk=false,stTxt='Menghubungkan';
 function paintSt(){const s=document.getElementById('st');if(!s)return;s.className='st'+(stOk?'':' off');s.innerHTML='<b>●</b> '+stTxt+' ('+rows.length+' Data)'+(adm?' · Admin':'')}
 function status(ok,txt){stOk=ok;stTxt=txt;paintSt()}
-function go(t){tab=t;window.scrollTo(0,0);render();autoLoad()}
+function go(t){tab=t;window.scrollTo(0,0);render()}
 function cfg(){const w=F.waktu,v=F.verifikator;
 if(F.laporan==='OS & IPQC')return{ver:['PPRK','KAUR'],per:1,rok:0,pts:[],pb:['Batch 1','Batch 2']};
 if(F.laporan!=='Verifikasi Proses')return{ver:[],per:0,rok:0,pts:[]};
@@ -38,17 +38,17 @@ function fix(){if(F.laporan!=='Verifikasi Proses')F.waktu='';let c=cfg();if(!c.v
 const np={};c.pts.forEach(p=>{if(F.poin[p])np[p]=F.poin[p]});F.poin=np;if(!c.per||(c.pb&&!c.pb.includes(F.periode)))F.periode='';if(!c.rok){F.sampel='';F.reject=''}if(F.waktu!=='End Proses')F.note=''}
 const FB=CFG.fb;
 async function init(){
-try{firebase.initializeApp(FB);const db=DB=firebase.firestore();try{db.settings({cacheSizeBytes:8*1048576})}catch(e){}
+try{if(!FB.apiKey)throw 0;firebase.initializeApp(FB);const db=DB=firebase.firestore();try{db.settings({cacheSizeBytes:8*1048576})}catch(e){}
 try{await db.enablePersistence({synchronizeTabs:true})}catch(e){}
 col=db.collection('verifikasi');
-status(navigator.onLine!==false,navigator.onLine!==false?'Online':'Offline');addEventListener('online',()=>status(true,'Online'));addEventListener('offline',()=>status(false,'Offline'))
+listen()
 }catch(e){status(false,'mode lokal')}
 }
 const nm3=v=>{const d=String(v||'').replace(/\D/g,'').slice(0,3);return d?d[0]+','+(d.slice(1)+'00').slice(0,2):''},nmT=v=>{const d=String(v||'').replace(/\D/g,'').slice(0,4);if(!d)return '';return(d.length<=2?d.padStart(2,'0'):d.length===3?'0'+d[0]:d.slice(0,2))+':'+(d.length<=2?'00':d.slice(-2))},okT=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 function usedOs(){return F.os.map((r,i)=>{const b=nm3(r.b),h=nm3(r.uh),u=nm3(r.ub);return{no:i+1,berat:b,...(h?{uh:h}:{}),...(u?{ub:u}:{}),v:r.v.filter(Boolean)}}).filter(x=>x.berat||x.uh||x.ub||x.v.length)}
 function usedPm(){return F.prem.map((r,i)=>({no:i+1,nbk:r.n,smp:r.s,qty:r.q,...(r.d[0]?{d1:r.d[0]}:{}),...(r.d[1]?{d2:r.d[1]}:{}),...(r.d[2]?{d3:r.d[2]}:{})})).filter(x=>x.nbk||x.smp||x.qty!==''||x.d1||x.d2||x.d3)}
 function usedDa(){return F.dur.map((r,i)=>({no:i+1,...(r[0]?{t1:r[0]}:{}),...(r[1]?{t2:r[1]}:{}),...(r[2]?{t3:r[2]}:{})})).filter(x=>x.t1||x.t2||x.t3)}
-async function save(){const L=F.laporan,c=cfg(),m=[];
+async function save(){if(!FB.apiKey)return toast('Firebase lokasi ini belum diisi di berkas config',4500);const L=F.laporan,c=cfg(),m=[];
 if(!L)return toast('Pilih jenis Laporan terlebih dahulu');
 const vp=L==='Verifikasi Proses',os=L==='OS & IPQC',pm=L==='Premium',da=L==='Durasi Ambri/Sap';
 if(da)F.dur.forEach(r=>r.forEach((v,k)=>r[k]=nmT(v)));
@@ -144,31 +144,12 @@ if(w==='End Proses')h+=`<div class="card"><div class="lb">Note temuan</div><text
 return h+sbtn()}
 const sev=p=>p<=5?'ok':p<=15?'warn':'bad';
 const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-function setR(n){if(n===0){flt.from='';flt.to=''}else{flt.to=today();flt.from=ago(n-1)}render(true);autoLoad()}
+function setR(n){if(n===0){if(col&&loadFrom!==''){if(!confirm('Memuat SEMUA data akan membaca seluruh database dan memakai kuota baca harian. Lanjutkan?'))return;loadFrom='';listen();toast('Memuat semua data…',2500)}flt.from='';flt.to=''}else{flt.to=today();flt.from=ago(n-1)}render(true)}
 const rOn=n=>n===0?(!flt.from&&!flt.to):(flt.to===today()&&flt.from===ago(n-1));
-flt.from=today();flt.to=today();df.from=today();df.to=today();
-const ADMH=CFG.adm,BUD_ADMIN=6000,BUD_USER=800,TTL=600000,got={};let loading=false,trunc=false;
-const budget=()=>adm?BUD_ADMIN:BUD_USER,rd=()=>{try{const o=JSON.parse(localStorage.getItem(KP+'reads')||'{}');return o.d===today()?o.n:0}catch(e){return 0}},addRd=n=>{try{localStorage.setItem(KP+'reads',JSON.stringify({d:today(),n:rd()+n}))}catch(e){}},kk=(f,t)=>(f||'')+'|'+(t||'');
-async function loadRng(from,to,force){if(!col||loading)return;const key=kk(from,to);if(!force&&got[key]&&Date.now()-got[key]<TTL)return;
-  if(!from&&!to&&!confirm('Memuat SEMUA data akan membaca banyak dokumen dan memakai kuota baca harian. Lanjutkan?'))return;
-  const rem=budget()-rd();if(rem<=0){toast('Batas baca harian perangkat ('+budget()+') sudah tercapai. Data milik perangkat ini tetap bisa dipakai.',4500);return}
-  loading=true;toast('Memuat data…',1500);
-  try{let q=col;if(from)q=q.where('tanggal','>=',from);if(to)q=q.where('tanggal','<=',to);
-    const sn=await q.limit(rem).get();if(!sn.metadata.fromCache)addRd(Math.max(1,sn.size));
-    const ids=new Set(sn.docs.map(d=>d.id)),m=new Map(rows.map(r=>[r.id,r]));sn.docs.forEach(d=>m.set(d.id,{id:d.id,...d.data()}));
-    const cut=sn.size>=rem;rows=[...m.values()].filter(r=>cut||r.owner===devId||ids.has(r.id)||!(r.tanggal>=(from||'')&&r.tanggal<=(to||'9999-99-99')));
-    got[key]=Date.now();trunc=cut;cache();if(cut)toast('Data dipotong oleh batas baca harian perangkat',4500)
-  }catch(e){toast('Gagal memuat: '+(e.code||e.message),3500)}
-  loading=false;render(true)}
-const ld=(w,f)=>w==='dash'?loadRng(flt.from,flt.to,f):loadRng(df.from,df.to,f);
-function autoLoad(){if(!adm||!col)return;const a=tab==='dash'?flt:tab==='data'?df:null;if(a&&(a.from||a.to))loadRng(a.from,a.to)}
-const ldNote=(a)=>{const t=got[kk(a.from,a.to)],p=a.from&&a.from===a.to&&a.from===today()?'Hari ini':(a.from?fd(a.from):'awal')+' s/d '+(a.to?fd(a.to):'akhir');return `<div class="sub" style="margin-top:5px;font-size:10.5px">${p} · ${t?'data semua pengguna dimuat '+new Date(t).toTimeString().slice(0,5):'hanya data perangkat ini'} · baca ${rd()}/${budget()}${trunc?' · DIPOTONG batas baca':''}</div>${col?`<button class="btn g" style="margin-top:6px;padding:7px;font-size:12px" onclick="ld('${a===flt?'dash':'data'}',1)">${adm?'Perbarui data':'Muat data semua pengguna'}</button>`:''}`};
-async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
-let tapN=0,tapT=0;
-async function tt(){const n=Date.now();tapN=n-tapT<1500?tapN+1:1;tapT=n;if(tapN<5)return;tapN=0;
-  if(adm){if(confirm('Matikan mode admin di perangkat ini?')){adm=false;try{localStorage.removeItem(KP+'adm')}catch(e){}toast('Mode admin dimatikan');paintSt();render(true)}return}
-  const c=prompt('Kode admin');if(!c)return;let ok=false;try{ok=await sha(c.trim().toUpperCase())===ADMH}catch(e){}
-  if(ok){adm=true;try{localStorage.setItem(KP+'adm','1')}catch(e){}toast('Mode admin aktif · bisa edit dan hapus semua data',3500);paintSt();render(true)}else toast('Kode salah')}
+let loadFrom=ago(30),unsub=null;flt.from=today();flt.to=today();
+function listen(){if(!col)return;if(unsub)unsub();unsub=(loadFrom?col.where('tanggal','>=',loadFrom):col).onSnapshot({includeMetadataChanges:true},sn=>{rows=sn.docs.map(d=>({id:d.id,...d.data()}));cache();
+status(!sn.metadata.fromCache,sn.metadata.fromCache?'Offline · tersimpan di HP':(sn.metadata.hasPendingWrites?'Menyinkron…':'Online'));if(tab!=='input')render()},e=>status(false,'offline'))}
+function need(f){if(!col||!loadFrom||!f||f>=loadFrom)return;loadFrom=f;listen();toast('Memuat data lama…',2500)}
 function bars(a){const mx=Math.max(...a.map(x=>x.pct),1);return a.length?a.map(x=>`<div class="bar"><div class="t"><span>${esc(x.k)}</span><em>${x.n} Data · ${x.t} Temuan/${x.p} Sampel · ${x.pct.toFixed(2)}%</em></div><div class="tr"><div class="f ${sev(x.pct)}" style="width:${Math.max(x.pct/mx*100,2)}%"></div></div></div>`).join(''):'<div class="sub">Tidak ada data</div>'}
 function trend(rs,key){let a=by(rs,r=>r.tanggal).sort((x,y)=>x.k<y.k?-1:1);if(key==='pr')a=a.filter(x=>x.smp>0);a=a.slice(-14);if(a.length<2)return '<div class="sub">Butuh minimal 2 hari data untuk tren.</div>';
 const d=key==='pr'?1:0,mx=Math.max(key==='pr'?1:10,...a.map(x=>x[key])),pt=a.map((x,i)=>[16+i*(288/(a.length-1)),100-x[key]/mx*84]);
@@ -329,16 +310,16 @@ function pmDmCard(a){const top3=(f,l)=>{const m={};a.forEach(x=>{const k=f(x),o=
 tb=r=>`<div class="scroll" style="max-height:60vh;overflow:auto"><table class="dtb cp"><tr><th></th><th>Reject</th><th>#1</th><th>#2</th><th>#3</th></tr>${r.map(o=>`<tr><td>${esc(o.k)}</td><td>${o.q}</td>${[0,1,2].map(i=>`<td>${o.t[i]?esc(o.t[i][0])+' <small>('+o.t[i][1]+')</small>':'–'}</td>`).join('')}</tr>`).join('')}</table></div>`;
 const body=pmDm==='Lokasi'?tb(top3(x=>x.r.lokasi,99)):pmDm==='ID'?`<div class="sub" style="margin-bottom:6px">Jumlah ID mengikuti pilihan "Tampilkan NBK/ID" di atas.</div>${tb(top3(x=>x.id,pmTop||99999))}`:dmx(a.map(x=>({d:x.d,l:x.r.lokasi,w:x.q})),3);
 return `<div class="card"><div class="lb">3 Defect terbanyak (qty reject)</div><div class="chip-row chips">${['Keseluruhan','Lokasi','ID'].map(v=>`<button class="chip ${pmDm===v?'on':''}" onclick="pmDm='${v}';render(true)">${v}</button>`).join('')}</div><div style="margin-top:8px">${body}</div></div>`}
-function dashFilter(){return `<div class="card dcf"><div class="lb">Periode data</div><div class="row2">${[[1,'Hari ini'],[0,'Semua']].map(([n,l])=>`<button class="chip ${rOn(n)?'on':''}" onclick="setR(${n})">${l}</button>`).join('')}</div>
-<div class="row2" style="margin-top:10px"><input type="date" value="${flt.from}" onchange="flt.from=this.value;render(true);autoLoad()"><input type="date" value="${flt.to}" onchange="flt.to=this.value;render(true);autoLoad()"></div>
-<div class="lb">Lokasi</div><div class="g5">${['',...OPT.lokasi].map(l=>`<button class="chip ${flt.lokasi===l?'on':''}" onclick="flt.lokasi='${l}';render(true)">${l||'Semua'}</button>`).join('')}</div>${ldNote(flt)}</div>`}
+function dashFilter(){return `<div class="card dcf"><div class="lb">Periode data</div><div class="g4">${[[1,'Hari ini'],[7,'7 hari'],[30,'30 hari'],[0,'Semua']].map(([n,l])=>`<button class="chip ${rOn(n)?'on':''}" onclick="setR(${n})">${l}</button>`).join('')}</div>
+<div class="row2" style="margin-top:10px"><input type="date" value="${flt.from}" onchange="flt.from=this.value;need(flt.from);render(true)"><input type="date" value="${flt.to}" onchange="flt.to=this.value;render(true)"></div>
+<div class="lb">Lokasi</div><div class="g5">${['',...OPT.lokasi].map(l=>`<button class="chip ${flt.lokasi===l?'on':''}" onclick="flt.lokasi='${l}';render(true)">${l||'Semua'}</button>`).join('')}</div><div class="sub" style="margin-top:5px;font-size:10.5px">Data dimuat: ${loadFrom?'sejak '+fd(loadFrom):'semua'}</div></div>`}
 const dr=()=>rows.filter(r=>(!df.from||r.tanggal>=df.from)&&(!df.to||r.tanggal<=df.to)&&(!df.lokasi||r.lokasi===df.lokasi)&&(!df.ver||r.verifikator===df.ver)&&(!df.batch||r.periode===df.batch)&&(!df.lap||lapOf(r)===df.lap));
 function dataFilter(){const o=(arr,k,all)=>`<select onchange="df.${k}=this.value;render(true)"><option value="">${all}</option>${arr.map(v=>`<option ${df[k]===v?'selected':''}>${v}</option>`).join('')}</select>`;
-return `<div class="card"><div class="row2"><div><div class="lb" style="margin:0 0 4px">Dari</div><input type="date" value="${df.from}" onchange="df.from=this.value;render(true);autoLoad()"></div><div><div class="lb" style="margin:0 0 4px">Sampai</div><input type="date" value="${df.to}" onchange="df.to=this.value;render(true);autoLoad()"></div></div>
-${ldNote(df)}
+return `<div class="card"><div class="row2"><div><div class="lb" style="margin:0 0 4px">Dari</div><input type="date" value="${df.from}" onchange="df.from=this.value;need(df.from);render(true)"></div><div><div class="lb" style="margin:0 0 4px">Sampai</div><input type="date" value="${df.to}" onchange="df.to=this.value;render(true)"></div></div>
+<div class="sub" style="margin-top:6px;font-size:10.5px">Data dimuat: ${loadFrom?'sejak '+fd(loadFrom)+' · pilih tanggal "Dari" lebih lama untuk memuat data lama':'semua'}</div>
 <div class="g3 sel" style="margin-top:8px">${o(OPT.lokasi,'lokasi','Lokasi')}${o(OPT.ver,'ver','Verifikator')}${o(OPT.periode,'batch','Batch')}</div>
 <div class="sel" style="margin-top:8px"><select onchange="df.lap=this.value;render(true)"><option value="">Semua Laporan</option>${LAP.map(v=>`<option value="${esc(v)}" ${df.lap===v?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
-<div class="srow"><input placeholder="Cari data…" value="${esc(df.q)}" onchange="df.q=this.value;render(true)"><button class="mini-b" onclick="df={from:today(),to:today(),lokasi:'',ver:'',batch:'',lap:'',q:''};render(true)">Reset</button></div></div>`}
+<div class="srow"><input placeholder="Cari data…" value="${esc(df.q)}" onchange="df.q=this.value;render(true)"><button class="mini-b" onclick="df={from:'',to:'',lokasi:'',ver:'',batch:'',lap:'',q:''};render(true)">Reset</button></div></div>`}
 function vDashVP(){const rs=fr().filter(isVP),T=tally(rs),g=by(rs,GR[grp][1]);
 return dashFilter()+heroCard(rs,T)+`
 <div class="kpi"><div class="k"><small>Verifikasi</small><b>${T.n}</b>${verList(rs)}</div><div class="k"><small>Poin diperiksa</small><b>${T.p}</b>${waktuList(rs)}</div><div class="k"><small>Temuan (X)</small><b style="color:var(--bad)">${T.t}</b></div><div class="k"><small>Poin sesuai (√)</small><b style="color:var(--ok)">${T.p-T.t}</b></div></div>
@@ -412,10 +393,17 @@ const tick=()=>{const e=document.getElementById('clk'),d=document.getElementById
 setInterval(tick,1000);tick();
 render();init();if('serviceWorker' in navigator)navigator.serviceWorker.register(CFG.sw||'sw.js',CFG.scope?{scope:CFG.scope}:undefined).catch(()=>{});
 
+const ADMH=CFG.adm;
+async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+let tapN=0,tapT=0;
+async function tt(){const n=Date.now();tapN=n-tapT<1500?tapN+1:1;tapT=n;if(tapN<5)return;tapN=0;
+  if(adm){if(confirm('Matikan mode admin di perangkat ini?')){adm=false;try{localStorage.removeItem(KP+'adm')}catch(e){}toast('Mode admin dimatikan');paintSt();render(true)}return}
+  const c=prompt('Kode admin');if(!c)return;let ok=false;try{ok=await sha(c.trim().toUpperCase())===ADMH}catch(e){}
+  if(ok){adm=true;try{localStorage.setItem(KP+'adm','1')}catch(e){}toast('Mode admin aktif · bisa edit dan hapus semua data',3500);paintSt();render(true)}else toast('Kode salah')}
 async function expJ(){try{await saveBlob(fname('json'),new Blob([JSON.stringify({app:'verifikasi',loc:CFG.loc||'',exported:new Date().toISOString(),docs:rows})],{type:'application/json'}))}catch(e){toast('Gagal ekspor')}}
 async function impJ(f){if(!f||!adm||!DB||!col)return toast('Impor hanya untuk admin dan butuh koneksi');
   try{const j=JSON.parse(await f.text()),L=(j.docs||j).filter(d=>d&&d.id&&(!CFG.loc||d.lokasi===CFG.loc));if(!L.length)return toast('Tidak ada data lokasi '+(CFG.loc||'')+' di berkas',4000);
     if(!confirm('Impor '+L.length+' data lokasi '+(CFG.loc||'')+' ke database ini?'))return;
-    let b=DB.batch(),n=0;for(const d of L){const {id,...x}=d;b.set(col.doc(id),x);if(++n%400===0){await b.commit();b=DB.batch()}}await b.commit();
-    const m=new Map(rows.map(r=>[r.id,r]));L.forEach(d=>m.set(d.id,d));rows=[...m.values()];cache();render(true);toast('Impor selesai: '+n+' data',4500)
+    let b=DB.batch(),n=0;for(const x of L){const {id,...y}=x;b.set(col.doc(id),y);if(++n%400===0){await b.commit();b=DB.batch()}}await b.commit();
+    const m=new Map(rows.map(r=>[r.id,r]));L.forEach(x=>m.set(x.id,x));rows=[...m.values()];cache();render(true);toast('Impor selesai: '+n+' data',4500)
   }catch(e){toast('Gagal impor: '+(e.message||e.code),5000)}}
