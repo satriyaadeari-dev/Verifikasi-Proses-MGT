@@ -18,7 +18,7 @@ const pad=x=>String(x).padStart(2,'0'),hms=d=>[d.getHours(),d.getMinutes(),d.get
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const BL=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const fd=d=>{if(!d)return'-';const[a,b,c]=d.split('-');return +c+' '+BL[+b-1]+' '+a};
-const durBlank=()=>Array.from({length:15},()=>['','','']),osBlank=()=>Array.from({length:10},()=>({b:'',uh:'',ub:'',v:['','','','','']})),premBlank=()=>Array.from({length:60},()=>({n:'',s:'',q:'',d:['','','']}));
+const durBlank=()=>Array.from({length:15},()=>['','','']),osBlank=()=>Array.from({length:10},()=>({b:'',uh:'',ub:'',v:['','','','','']})),premBlank=()=>Array.from({length:60},()=>({n:'',a:'',p:'',q:'',d:['','','']}));
 const blank=()=>({laporan:'',lokasi:CFG.loc||'',tanggal:today(),waktu:'',verifikator:'',brand:CFG.loc?AUTO[CFG.loc][0]:'',periode:'',blok:CFG.loc?String(AUTO[CFG.loc][1]):'',idn:'',sampel:'',reject:'',note:'',poin:{},os:osBlank(),prem:premBlank(),hari:'',ids:['','',''],dur:durBlank()});
 let rows=[],tab='input',F=blank(),editId=null,delId=null,grp='lokasi',rgrp='lokasi',df={from:'',to:'',lokasi:'',ver:'',batch:'',lap:'',q:''},nflt='',flt={from:'',to:'',lokasi:'',q:''},col=null;
 if(MULTI)tab='dash';
@@ -51,7 +51,7 @@ listen()
 }
 const nm3=v=>{const d=String(v||'').replace(/\D/g,'').slice(0,3);return d?d[0]+','+(d.slice(1)+'00').slice(0,2):''},nmT=v=>{const d=String(v||'').replace(/\D/g,'').slice(0,4);if(!d)return '';return(d.length<=2?d.padStart(2,'0'):d.length===3?'0'+d[0]:d.slice(0,2))+':'+(d.length<=2?'00':d.slice(-2))},okT=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 function usedOs(){return F.os.map((r,i)=>{const b=nm3(r.b),h=CATM[r.uh]?r.uh:'',u=CATM[r.ub]?r.ub:'';return{no:i+1,berat:b,...(h?{uh:h}:{}),...(u?{ub:u}:{}),v:r.v.filter(Boolean)}}).filter(x=>x.berat||x.uh||x.ub||x.v.length)}
-function usedPm(){return F.prem.map((r,i)=>({no:i+1,nbk:r.n,smp:r.s,qty:r.q,...(r.d[0]?{d1:r.d[0]}:{}),...(r.d[1]?{d2:r.d[1]}:{}),...(r.d[2]?{d3:r.d[2]}:{})})).filter(x=>x.nbk||x.smp||x.qty!==''||x.d1||x.d2||x.d3)}
+function usedPm(){return F.prem.map((r,i)=>({no:i+1,nbk:r.n,akt:r.a,plan:r.p,smp:'15',qty:r.q,...(r.d[0]?{d1:r.d[0]}:{}),...(r.d[1]?{d2:r.d[1]}:{}),...(r.d[2]?{d3:r.d[2]}:{})})).filter(x=>x.nbk||x.akt!==''||x.plan!==''||x.qty!==''||x.d1||x.d2||x.d3)}
 function usedDa(){return F.dur.map((r,i)=>({no:i+1,...(r[0]?{t1:r[0]}:{}),...(r[1]?{t2:r[1]}:{}),...(r[2]?{t3:r[2]}:{})})).filter(x=>x.t1||x.t2||x.t3)}
 async function save(){if(!FB.apiKey)return toast('Firebase lokasi ini belum diisi di berkas config',4500);const L=F.laporan,c=cfg(),m=[];
 if(!L)return toast('Pilih jenis Laporan terlebih dahulu');
@@ -67,8 +67,8 @@ else if(c.groups){const g=c.groups[0],n=g.pts.filter(p=>F.poin[p]).length;if(n>0
 else if(c.pts.some(p=>!F.poin[p]))m.push('point verifikasi')}
 if(os){if(!uo.length)m.push('Berat (minimal 1 nomor)');else{const b=uo.filter(x=>!x.berat).map(x=>x.no);if(b.length)m.push('Berat no '+b.join(', ')+' belum diisi')}}
 if(pm){if(!up.length)m.push('minimal 1 baris data Premium');else{
-const b=up.filter(x=>!x.nbk||!x.smp||x.qty===''||(+x.qty>0&&!x.d1&&!x.d2&&!x.d3)).map(x=>x.no);if(b.length)m.push('baris '+b.join(', ')+' belum lengkap (NBK/ID, Sampel, Qty Reject; Defect wajib bila Qty > 0)');
-const g=up.filter(x=>x.smp&&x.qty!==''&&+x.qty>+x.smp).map(x=>x.no);if(g.length)m.push('baris '+g.join(', ')+': Qty Reject melebihi Sampel')}}
+const b=up.filter(x=>!x.nbk||x.akt===''||x.plan===''||x.qty===''||(+x.qty>0&&!x.d1&&!x.d2&&!x.d3)).map(x=>x.no);if(b.length)m.push('baris '+b.join(', ')+' belum lengkap (NBK/ID, Akt Prem, Plan Prem, Reject; Defect wajib bila Reject > 0)');
+const g=up.filter(x=>x.smp&&x.qty!==''&&+x.qty>+x.smp).map(x=>x.no);if(g.length)m.push('baris '+g.join(', ')+': Reject melebihi sampel (15 batang)')}}
 if(da){if(!F.hari)m.push('hari');
 if(!F.ids.some(Boolean))m.push('ID (minimal 1 kolom)');
 else if(!ud.length)m.push('jam pengambilan');
@@ -87,7 +87,7 @@ rows=rows.filter(r=>r.id!==id).concat([{id,...rec}]);cache();editId=null;F=blank
 async function del(id){const r0=rows.find(x=>x.id===id);if(r0&&!canEdit(r0)){delId=null;render(true);return toast(DENY,3500)}try{if(col)col.doc(id).delete().catch(e=>toast('Gagal hapus'));rows=rows.filter(r=>r.id!==id);cache();delId=null;toast('Data dihapus');render()}catch(e){toast('Gagal menghapus')}}
 function edit(id){const r=rows.find(x=>x.id===id);if(!r)return;if(!canEdit(r))return toast(DENY,3500);const o=JSON.parse(JSON.stringify(r));F={...blank(),...o};F.laporan=lapOf(r);
 F.os=osBlank();(o.os||[]).forEach(x=>{if(x.no>=1&&x.no<=10){const v=(x.v||[]).slice();while(v.length<5)v.push('');F.os[x.no-1]={b:x.berat||'',uh:CN[dcat('uh',o.lokasi,x.uh)]||'',ub:CN[dcat('ub',o.lokasi,x.ub)]||'',v}}});
-F.prem=premBlank();(o.prem||[]).forEach(x=>{if(x.no>=1&&x.no<=60)F.prem[x.no-1]={n:x.nbk||'',s:x.smp||'',q:String(pq(x)),d:[x.d1||'',x.d2||'',x.d3||'']}});
+F.prem=premBlank();(o.prem||[]).forEach(x=>{if(x.no>=1&&x.no<=60)F.prem[x.no-1]={n:x.nbk||'',a:x.akt!=null?String(x.akt):'',p:x.plan!=null?String(x.plan):'',q:String(pq(x)),d:[x.d1||'',x.d2||'',x.d3||'']}});
 F.hari=o.hari||'';F.ids=[0,1,2].map(i=>(o.ids||[])[i]||'');F.dur=durBlank();(o.dur||[]).forEach(x=>{if(x.no>=1&&x.no<=15)F.dur[x.no-1]=[x.t1||'',x.t2||'',x.t3||'']});
 editId=id;go('input')}
 const fr=()=>rows.filter(r=>(!flt.from||r.tanggal>=flt.from)&&(!flt.to||r.tanggal<=flt.to)&&(!flt.lokasi||r.lokasi===flt.lokasi));
@@ -119,14 +119,13 @@ function osN(i,f,e){const d=e.value.replace(/\D/g,'').slice(0,3),v=d.length>1?d[
 function osP(i,f,e){const v=nm3(e.value);F.os[i][f]=v;e.value=v;if(f==='b'){const bad=v&&(nB(v)<1.1||nB(v)>3);e.style.borderColor=bad?'var(--bad)':'';if(bad)toast('Periksa Ulang',2500)}}
 function osV(i,k,v){F.os[i].v[k]=v}
 function pmN(i,e){const d=e.value.replace(/\D/g,'').slice(0,idMax(F.lokasi));F.prem[i].n=d;if(e.value!==d)e.value=d}
-function pmS(i,e){const d=e.value.replace(/\D/g,'');F.prem[i].s=d;if(e.value!==d)e.value=d}
-function pmQ(i,e){const d=e.value.replace(/\D/g,'');F.prem[i].q=d;if(e.value!==d)e.value=d}
+function pmX(i,f,e){const d=e.value.replace(/\D/g,'');F.prem[i][f]=d;if(e.value!==d)e.value=d}
 function pmD(i,k,v){F.prem[i].d[k]=v}
 function daI(k,e){const d=e.value.replace(/\D/g,'').slice(0,idMax(F.lokasi));F.ids[k]=d;if(e.value!==d)e.value=d}
 function daT(i,k,e){const d=e.value.replace(/\D/g,'').slice(0,4),v=d.length>2?d.slice(0,2)+':'+d.slice(2):d;F.dur[i][k]=v;if(e.value!==v)e.value=v}
 function daN(i,k,e){const v=nmT(e.value);F.dur[i][k]=v;e.value=v}
 function osHtml(){return `<div class="card tcard"><div class="lb">${esc(F.periode)} · 10 sampel · Berat: ketik angka (2 → 2,00) · UH/UB: pilih kategori</div><div class="tw"><table class="tb"><thead><tr><th class="s1">No</th><th>Berat</th><th>UH</th><th>UB</th>${[1,2,3,4,5].map(n=>`<th>Visual ${n}</th>`).join('')}</tr></thead><tbody>${F.os.map((r,i)=>`<tr><td class="s1">${i+1}</td><td><input class="bt" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="0,00" value="${esc(r.b)}"${r.b&&(nB(r.b)<1.1||nB(r.b)>3)?' style="border-color:var(--bad)"':''} oninput="osN(${i},'b',this)" onchange="osP(${i},'b',this)"></td>${['uh','ub'].map(f=>`<td><select class="dz" onchange="F.os[${i}].${f}=this.value"><option value="">–</option>${['Kecil','Standar','Besar'].map(c=>`<option${r[f]===c?' selected':''}>${c}</option>`).join('')}</select></td>`).join('')}${[0,1,2,3,4].map(k=>`<td>${selH('vz',`osV(${i},${k},this.value)`,r.v[k]||'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`}
-function premHtml(){const nb=isNbk(F.lokasi);return `<div class="card tcard"><div class="lb">Premium · daftar 1–60 · ${F.lokasi?(nb?'NBK maks 2 angka':'ID maks 4 angka'):'pilih Lokasi dahulu'}</div><div class="tw tall"><table class="tb"><thead><tr><th class="s1">No</th><th>NBK/ID</th><th>Sampel</th><th>Qty Reject</th><th>Defect 1</th><th>Defect 2</th><th>Defect 3</th></tr></thead><tbody>${F.prem.map((r,i)=>`<tr><td class="s1">${i+1}</td><td><input class="nb" inputmode="numeric" autocomplete="off" placeholder="${nb?'00':'0000'}" value="${esc(r.n)}" oninput="pmN(${i},this)"></td><td><input class="sp" inputmode="numeric" autocomplete="off" placeholder="0" value="${esc(r.s)}" oninput="pmS(${i},this)"></td><td><input class="qt" inputmode="numeric" autocomplete="off" placeholder="0" value="${esc(r.q)}" oninput="pmQ(${i},this)"></td>${[0,1,2].map(k=>`<td>${selH('dz',`pmD(${i},${k},this.value)`,r.d[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`}
+function premHtml(){const nb=isNbk(F.lokasi),inp=(i,f,r,pl)=>`<td><input class="qt" inputmode="numeric" autocomplete="off" placeholder="${pl}" value="${esc(r[f])}" oninput="pmX(${i},'${f}',this)"></td>`;return `<div class="card tcard"><div class="lb">Premium · daftar 1–60 · ${F.lokasi?(nb?'NBK maks 2 angka':'ID maks 4 angka'):'pilih Lokasi dahulu'} · sampel 15 batang/ID otomatis</div><div class="tw tall"><table class="tb"><thead><tr><th class="s1">No</th><th>NBK/ID</th><th>Akt Prem</th><th>Plan Prem</th><th>Reject</th><th>Defect 1</th><th>Defect 2</th><th>Defect 3</th></tr></thead><tbody>${F.prem.map((r,i)=>`<tr><td class="s1">${i+1}</td><td><input class="nb" inputmode="numeric" autocomplete="off" placeholder="${nb?'00':'0000'}" value="${esc(r.n)}" oninput="pmN(${i},this)"></td>${inp(i,'a',r,'0')}${inp(i,'p',r,'0')}${inp(i,'q',r,'0')}${[0,1,2].map(k=>`<td>${selH('dz',`pmD(${i},${k},this.value)`,r.d[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`}
 function daHtml(){const nb=isNbk(F.lokasi);return `<div class="card tcard"><div class="lb">Durasi Ambri/Sap · ${esc(F.hari)} · ${F.lokasi?'ID maks '+(nb?2:4)+' angka':'pilih Lokasi dahulu'} · jam cukup ketik 1435 → 14:35</div><div class="tw"><table class="tb"><thead><tr><th class="s1">Ambri ke-</th>${[1,2,3].map(n=>`<th>ID ${n}</th>`).join('')}</tr><tr><th class="s1"></th>${[0,1,2].map(k=>`<th><input class="id" inputmode="numeric" autocomplete="off" placeholder="${nb?'00':'0000'}" value="${esc(F.ids[k])}" oninput="daI(${k},this)"></th>`).join('')}</tr></thead><tbody>${F.dur.map((r,i)=>`<tr><td class="s1">${i+1}</td>${[0,1,2].map(k=>`<td><input class="tm" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="00:00" value="${esc(r[k])}" oninput="daT(${i},${k},this)" onchange="daN(${i},${k},this)"></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`}
 function sbtn(){return `<button class="btn" onclick="save()">${editId?'Simpan Perubahan':(F.laporan==='Verifikasi Proses'?'Simpan Verifikasi':'Simpan Laporan')}</button>`+(editId?`<button class="btn g" style="margin-top:8px" onclick="editId=null;F=blank();render()">Batal Edit</button>`:'')}
 function vInput(){const c=cfg(),w=F.waktu,L=F.laporan,vp=L==='Verifikasi Proses',os=L==='OS & IPQC',pm=L==='Premium',da=L==='Durasi Ambri/Sap';
@@ -217,7 +216,7 @@ const WFV={TS:15,PAK:35,KL:80,BTS:35,ATSP:35,ATSL:35,AT:40,UTR:35,'Ambri Sobek':
  BRG={d:[['KPH',c=>c<=180],['KPL',c=>c>180&&c<190],['RKL',c=>c>210&&c<=220],['RKH',c=>c>220]],BTR:[['KPH',c=>c<158],['KPL',c=>c>=158&&c<165],['RKL',c=>c>185&&c<=193],['RKH',c=>c>193]]},
  bcat=(l,b)=>{const c=Math.round(b*100),t=BRG[l==='BTR'?'BTR':'d'].find(z=>z[1](c));return t?t[0]:null},
  dcat=(k,l,x)=>!x?null:CATM[x]||cat(k,l,nB(x)),uv=v=>!v?'':/^\d/.test(v)?nB(v):v,
- nk=v=>v==null?'–':(Math.floor(v*100+1e-9)/100).toFixed(2).replace('.',','),cc=(v,t)=>v==null?'':v>t?'bad':'ok',
+ osc=v=>v==null?'':v>=80?'ok':'bad',nk=v=>v==null?'–':(Math.floor(v*100+1e-9)/100).toFixed(2).replace('.',','),cc=(v,t)=>v==null?'':v>t?'bad':'ok',
  PLAN={VP:{Mandor:[6,12]},OS:{KAUR:[12,6],PPRK:[12,6]}},LAPK={VP:'Verifikasi Proses',OS:'OS & IPQC'};
 function osList(rs){return rs.filter(r=>lapOf(r)==='OS & IPQC').flatMap(r=>(r.os||[]).map(x=>{const num=v=>/^\d/.test(v||''),b=nB(x.berat),h=num(x.uh)?nB(x.uh):null,u=num(x.ub)?nB(x.ub):null;return{r,b,h,u,cb:cat('os',r.lokasi,b),bk:bcat(r.lokasi,b),ch:dcat('uh',r.lokasi,x.uh),cu:dcat('ub',r.lokasi,x.ub),v:[...new Set(x.v||[])],vr:x.v||[]}}))}
 function tnk(a){const n=a.length,cv={},cb={KPH:0,KPL:0,RKL:0,RKH:0};a.forEach(x=>{x.vr.forEach(d=>cv[d]=(cv[d]||0)+1);if(x.bk)cb[x.bk]++});
@@ -229,21 +228,23 @@ const tkCtl=()=>`<div class="row2" style="align-items:center;margin:4px 0 6px"><
  byId=a=>{const m={};a.forEach(x=>{const k=x.r.lokasi+'|'+x.r.idn;(m[k]=m[k]||{k:idLab(x),n:(OPT.lokasi.length>1?x.r.lokasi+' ':'')+x.r.idn,a:[]}).a.push(x)});return Object.values(m).map(o=>({k:o.k,n:o.n,a:o.a,t:tnk(o.a)}))},
  tbx=h=>`<div class="scroll" style="max-height:62vh;overflow:auto"><table class="dtb cp">${h}</table></div>`;
 const TOT=OPT.lokasi.length>1?1:0;
-function tnkSum(a){const T=tnk(a),tl=(l,v,g,sub)=>`<div class="tl"><small>${l}</small><b class="${cc(v,g)}">${nk(v)}</b><i>${sub||'target ≤ '+g}</i></div>`,
-  vs=[...new Set(a.map(x=>x.r.verifikator).filter(Boolean))].sort(),
-  vr=v=>{const t=tnk(a.filter(x=>x.r.verifikator===v)),c=(f,g)=>`<td class="${cc(t[f],g)}">${nk(t[f])}</td>`;return `<tr><td>${esc(v)}</td>${c('vis',10)}${c('BUH',6)}${c('KUH',6)}${c('BUB',3)}${c('KUB',6)}${c('KP',14)}${c('RK',14)}</tr>`};
-  return `<div class="card"><div class="lb">Rangkuman TNK · ${T.n} sampel</div><div class="tg0">Visual</div><div class="tls t1">${tl('TNK Vis',T.vis,10)}</div>
+function tnkSum(a,multi){const T=tnk(a),tl=(l,v,g,sub)=>`<div class="tl"><small>${l}</small><b class="${cc(v,g)}">${nk(v)}</b><i>${sub||'target ≤ '+g}</i></div>`,
+  rowT=(lab,t)=>{const c=(f,g)=>`<td class="${cc(t[f],g)}">${nk(t[f])}</td>`;return `<tr><td>${esc(lab)}</td>${c('vis',10)}${c('BUH',6)}${c('KUH',6)}${c('BUB',3)}${c('KUB',6)}${c('KP',14)}${c('RK',14)}</tr>`},
+  vsOf=l=>[...new Set(a.filter(x=>!l||x.r.lokasi===l).map(x=>x.r.verifikator).filter(Boolean))].sort(),
+  hdr='<tr><th>'+(multi?'Lokasi · Verifikator':'Verifikator')+'</th><th>Vis</th><th>BUH</th><th>KUH</th><th>BUB</th><th>KUB</th><th>KP</th><th>RK</th></tr>',
+  body=multi?OPT.lokasi.flatMap(l=>vsOf(l).map(v=>rowT(l+' · '+v,tnk(a.filter(x=>x.r.lokasi===l&&x.r.verifikator===v))))).join(''):vsOf().map(v=>rowT(v,tnk(a.filter(x=>x.r.verifikator===v)))).join('');
+  return `<div class="card"><div class="lb">Rangkuman TNK · ${multi?'gabungan '+OPT.lokasi.length+' lokasi · ':''}${T.n} sampel</div><div class="tg0">Visual</div><div class="tls t1">${tl('TNK Vis',T.vis,10)}</div>
   <div class="tg0">Diameter</div><div class="tls t4">${tl('BUH',T.BUH,6)}${tl('KUH',T.KUH,6)}${tl('BUB',T.BUB,3)}${tl('KUB',T.KUB,6)}</div>
   <div class="tg0">Berat</div><div class="tls t2">${tl('TNK KP',T.KP,14,'KPL '+nk(T.KPL)+' · KPH '+nk(T.KPH))}${tl('TNK RK',T.RK,14,'RKL '+nk(T.RKL)+' · RKH '+nk(T.RKH))}</div>
-  ${vs.length?`<div class="tg0">Per Verifikator</div>${tbx(`<tr><th>Verifikator</th><th>Vis</th><th>BUH</th><th>KUH</th><th>BUB</th><th>KUB</th><th>KP</th><th>RK</th></tr>${vs.map(vr).join('')}`)}`:''}</div>`}
+  ${body?`<div class="tg0">${multi?'Per Lokasi dan Verifikator':'Per Verifikator'}</div>${tbx(hdr+body)}`:''}</div>`}
 let rkBy='TNK All';
 const rkCtl=()=>`<div class="lb">Rank by</div><div class="g3">${['TNK All','TNK Visual','TNK Physical'].map(v=>`<button class="chip ${rkBy===v?'on':''}" onclick="rkBy='${v}';render(true)">${v}</button>`).join('')}</div>${tkCtl()}`;
 function tnkRank(a){const ph=t=>(t.BUH||0)+(t.KUH||0)+(t.BUB||0)+(t.KUB||0)+(t.KP||0)+(t.RK||0),L=byId(a).map(o=>({...o,ph:ph(o.t),all:(o.t.vis||0)+ph(o.t),os:o.a.length?o.a.filter(x=>x.cb==='S').length/o.a.length*100:null})),key=rkBy==='TNK Visual'?(o=>o.t.vis||0):rkBy==='TNK Physical'?(o=>o.ph):(o=>o.all);
   L.sort((x,y)=>key(y)-key(x));const c=(v,g)=>`<td class="${cc(v,g)}">${nk(v)}</td>`,rows_=L.slice(0,tkN||9999);let head,row;
   if(rkBy==='TNK Visual'){head='<tr><th>ID</th><th>TNK Vis</th><th>Top 5 defect</th></tr>';row=o=>`<tr><td>${esc(o.n)}</td>${c(o.t.vis,10)}<td class="tp">${o.t.top.map(z=>esc(z.d)+' <b>'+nk(z.v)+'</b>').join(' · ')||'–'}</td></tr>`}
-  else if(rkBy==='TNK Physical'){head='<tr><th>ID</th><th>BUH</th><th>KUH</th><th>BUB</th><th>KUB</th><th>RK</th><th>KP</th><th>%OS</th></tr>';row=o=>`<tr><td>${esc(o.n)}</td>${c(o.t.BUH,6)}${c(o.t.KUH,6)}${c(o.t.BUB,3)}${c(o.t.KUB,6)}${c(o.t.RK,14)}${c(o.t.KP,14)}<td>${o.os==null?'–':f1(o.os)}</td></tr>`}
+  else if(rkBy==='TNK Physical'){head='<tr><th>ID</th><th>BUH</th><th>KUH</th><th>BUB</th><th>KUB</th><th>RK</th><th>KP</th><th>%OS</th></tr>';row=o=>`<tr><td>${esc(o.n)}</td>${c(o.t.BUH,6)}${c(o.t.KUH,6)}${c(o.t.BUB,3)}${c(o.t.KUB,6)}${c(o.t.RK,14)}${c(o.t.KP,14)}<td class="${osc(o.os)}">${o.os==null?'–':f1(o.os)}</td></tr>`}
   else{head='<tr><th rowspan="2">ID</th><th rowspan="2">All</th><th rowspan="2">Vis</th><th colspan="4">Diameter</th><th colspan="3">KP</th><th colspan="3">RK</th></tr><tr><th>BUH</th><th>KUH</th><th>BUB</th><th>KUB</th><th>KP</th><th>KPL</th><th>KPH</th><th>RK</th><th>RKL</th><th>RKH</th></tr>';row=o=>`<tr><td>${esc(o.n)}</td><td class="al">${nk(o.all)}</td>${c(o.t.vis,10)}${c(o.t.BUH,6)}${c(o.t.KUH,6)}${c(o.t.BUB,3)}${c(o.t.KUB,6)}${c(o.t.KP,14)}<td>${nk(o.t.KPL)}</td><td>${nk(o.t.KPH)}</td>${c(o.t.RK,14)}<td>${nk(o.t.RKL)}</td><td>${nk(o.t.RKH)}</td></tr>`}
-  return `<div class="scroll" style="max-height:64vh;overflow:auto"><table class="dtb cp stk ra">${head}${rows_.map(row).join('')}</table></div><div class="sub" style="margin-top:6px">${rkBy==='TNK All'?'TNK All = Vis + BUH + KUH + BUB + KUB + KP + RK. ':rkBy==='TNK Physical'?'TNK Physical = BUH + KUH + BUB + KUB + KP + RK. %OS = sampel berat dalam standar. ':''}Peringkat teratas = TNK tertinggi. Geser ke samping bila perlu.</div>`}
+  return `<div class="scroll" style="max-height:64vh;overflow:auto"><table class="dtb cp stk ra">${head}${rows_.map(row).join('')}</table></div><div class="sub" style="margin-top:6px">${rkBy==='TNK All'?'TNK All = Vis + BUH + KUH + BUB + KUB + KP + RK. ':rkBy==='TNK Physical'?'TNK Physical = BUH + KUH + BUB + KUB + KP + RK. %OS = sampel berat dalam standar (≥ 80% hijau, < 80% merah). ':''}Peringkat teratas = TNK tertinggi. Geser ke samping bila perlu.</div>`}
 const planOf=(k,v,d)=>{const w=new Date(d+'T00:00:00').getDay(),p=(PLAN[k]||{})[v];return!p||w===0?0:(w===6?p[1]:p[0])},
  doneIds=(d,k,v,b)=>[...new Set(rows.filter(r=>r.tanggal===d&&lapOf(r)===LAPK[k]&&r.verifikator===v&&(!CFG.loc||r.lokasi===CFG.loc)&&(!b||r.periode===b)).map(r=>r.idn).filter(Boolean))],
  doneN=(d,k,v)=>k==='VP'?doneIds(d,'VP',v).length:doneIds(d,'OS',v,'Batch 1').length+doneIds(d,'OS',v,'Batch 2').length;
@@ -252,20 +253,20 @@ function progLine(){const L=F.laporan,v=F.verifikator,d=today(),vp=L==='Verifika
     return `<div class="sub" style="margin:8px 0 2px">Hari ini · ${esc(F.periode)} ${esc(v)} <b>Proses GM ${cn('GM')}/6</b>, <b>Proses PC ${cn('PC')}/6</b>.</div>`}
   if(os){if(!v||!PLAN.OS[v])return'';const nb=planOf('OS',v,d)===6?1:2;return `<div class="sub" style="margin:8px 0 2px">Hari ini · ${v}: ${[1,2].slice(0,nb).map(b=>`Batch ${b} <b>${doneIds(d,'OS',v,'Batch '+b).length}/6</b>`).join(' · ')}</div>`}
   return''}
-function vDashRA(){const rs=fr(),M={},G=(l,id)=>{const k=l+'|'+id;return M[k]=M[k]||{l,id,os:[],ps:0,pq:0,da:[]}};
+function vDashRA(){const rs=fr(),M={},G=(l,id)=>{const k=l+'|'+id;return M[k]=M[k]||{l,id,os:[],ps:0,pq:0,ak:0,pl:0,hv:false,da:[]}};
   osList(rs).forEach(x=>{if(x.r.idn)G(x.r.lokasi,x.r.idn).os.push(x)});
-  pmList(rs).forEach(x=>{if(x.nb){const o=G(x.r.lokasi,x.nb);o.ps+=x.s;o.pq+=x.q}});
-  daList(rs,true).forEach(x=>{G(x.r.lokasi,x.id).da.push(...nn(x.iv))});
-  const L=Object.values(M).map(o=>({...o,t:tnk(o.os),pos:o.os.length?o.os.filter(x=>x.cb==='S').length/o.os.length*100:null,pr:o.ps?o.pq/o.ps*100:null,ab:av(o.da)})).sort((x,y)=>(y.t.vis==null?-1:y.t.vis)-(x.t.vis==null?-1:x.t.vis)||(x.id<y.id?-1:1));
+  pmList(rs).forEach(x=>{if(x.nb){const o=G(x.r.lokasi,x.nb);o.ps+=x.s;o.pq+=x.q;o.ak+=x.ak;o.pl+=x.pl;if(x.hv)o.hv=true}});
+  daList(rs).forEach(x=>{G(x.r.lokasi,x.id).da.push(...nn(x.iv))});
+  const L=Object.values(M).map(o=>({...o,t:tnk(o.os),pos:o.os.length?o.os.filter(x=>x.cb==='S').length/o.os.length*100:null,pr:o.ps?o.pq/o.ps*100:null,ab:av(o.da),vr:o.hv?o.pl-o.ak:null})).sort((x,y)=>(y.t.vis==null?-1:y.t.vis)-(x.t.vis==null?-1:x.t.vis)||(x.id<y.id?-1:1));
   if(!L.length)return dashFilter()+'<div class="card sub">Belum ada data pada filter ini.</div>'+shareCard();
-  const c=(v,g)=>`<td class="${cc(v,g)}">${nk(v)}</td>`,pc=v=>v==null?'<td>–</td>':`<td>${f1(v)}</td>`,
-  rw=o=>`<tr><td>${esc((OPT.lokasi.length>1?o.l+' ':'')+o.id)}</td>${c(o.t.vis,10)}${c(o.t.BUH,6)}${c(o.t.KUH,6)}${c(o.t.BUB,3)}${c(o.t.KUB,6)}${c(o.t.KP,14)}${c(o.t.RK,14)}${pc(o.pos)}${o.pr==null?'<td>–</td>':`<td class="${sev(o.pr)}">${f1(o.pr)}</td>`}<td>${fm(o.ab)}</td></tr>`;
-  return dashFilter()+`<div class="card"><div class="lb">Result All by ID · ${L.length} ID · urut TNK Vis tertinggi</div><div class="scroll" style="max-height:68vh;overflow:auto"><table class="dtb cp stk ra"><tr><th rowspan="2">ID</th><th colspan="7">TNK</th><th rowspan="2">%OS</th><th rowspan="2">Prem % Rej</th><th rowspan="2">Ambri Avg</th></tr><tr><th>Vis</th><th>BUH</th><th>KUH</th><th>BUB</th><th>KUB</th><th>KP</th><th>RK</th></tr>${L.map(rw).join('')}</table></div><div class="sub" style="margin-top:6px">Merah = di atas target (Vis 10 · KP/RK 14 · BUH/KUH/KUB 6 · BUB 3). %OS = sampel berat dalam standar. Ambri Avg = rata-rata jarak antar ambri (menit). Geser ke samping bila perlu.</div></div>`+shareCard()}
+  const c=(v,g)=>`<td class="${cc(v,g)}">${nk(v)}</td>`,p1=v=>(Math.round(v*10)/10).toFixed(1).replace('.',','),
+  rw=o=>`<tr><td>${esc((OPT.lokasi.length>1?o.l+' ':'')+o.id)}</td>${c(o.t.vis,10)}${c(o.t.BUH,6)}${c(o.t.KUH,6)}${c(o.t.BUB,3)}${c(o.t.KUB,6)}${c(o.t.KP,14)}${c(o.t.RK,14)}<td class="${o.pos==null?'':o.pos>=80?'ok':'bad'}">${o.pos==null?'–':p1(o.pos)}</td><td class="${o.pr==null?'':sev(o.pr)}">${o.pr==null?'–':p1(o.pr)}</td><td>${fm(o.ab)}</td><td>${o.vr==null?'–':(o.vr>0?'+':'')+o.vr}</td></tr>`;
+  return dashFilter()+`<div class="card tcard"><div class="lb">Result All by ID · ${L.length} ID · urut TNK Vis tertinggi</div><div class="scroll" style="max-height:68vh;overflow-y:auto;overflow-x:hidden"><table class="dtb fx"><tr><th rowspan="2">ID</th><th colspan="7">TNK</th><th rowspan="2">%<br>OS</th><th rowspan="2">Prem<br>%Rej</th><th rowspan="2">Ambri<br>Avg</th><th rowspan="2">Var<br>Prem</th></tr><tr><th>Vis</th><th>BUH</th><th>KUH</th><th>BUB</th><th>KUB</th><th>KP</th><th>RK</th></tr>${L.map(rw).join('')}</table></div><div class="sub" style="margin-top:6px">Merah = di atas target (Vis 10 · KP/RK 14 · BUH/KUH/KUB 6 · BUB 3); %OS merah bila &lt; 80%, hijau bila ≥ 80%. Ambri Avg = rata-rata jarak antar ambri (menit). Var Prem = Plan − Akt.</div></div>`+shareCard()}
 
 const ms=a=>({n:a.length,avg:a.length?a.reduce((s,x)=>s+x,0)/a.length:0,sd:sdv(a)});
 function gOS(a,f){const m={};a.forEach(x=>{const k=f(x)||'-',o=m[k]=m[k]||{k,n:0,sum:0,mn:1e9,mx:0,vis:0,bs:[],uh:[],ub:[],C:{b:{L:0,S:0,U:0},h:{L:0,S:0,U:0},u:{L:0,S:0,U:0}}};o.bs.push(x.b);if(x.h!=null)o.uh.push(x.h);if(x.u!=null)o.ub.push(x.u);o.C.b[x.cb]++;if(x.ch)o.C.h[x.ch]++;if(x.cu)o.C.u[x.cu]++;o.n++;o.sum+=x.b;o.mn=Math.min(o.mn,x.b);o.mx=Math.max(o.mx,x.b);if(x.v.length)o.vis++});return Object.values(m).map(o=>({...o,avg:o.sum/o.n,sd:sdv(o.bs),pv:o.vis/o.n*100,U:ms(o.uh),B:ms(o.ub)}))}
-function pmList(rs){return rs.filter(r=>lapOf(r)==='Premium').flatMap(r=>(r.prem||[]).map(x=>({r,s:+x.smp||0,q:pq(x),d:[x.d1,x.d2,x.d3].filter(Boolean),id:r.lokasi+' – '+idShort(r.lokasi)+' '+x.nbk,nb:x.nbk})))}
-function gPM(a,f){const m={};a.forEach(x=>{const k=f(x)||'-',o=m[k]=m[k]||{k,n:0,s:0,q:0};o.n++;o.s+=x.s;o.q+=x.q});return Object.values(m).map(o=>({...o,pr:o.s?o.q/o.s*100:0}))}
+function pmList(rs){return rs.filter(r=>lapOf(r)==='Premium').flatMap(r=>(r.prem||[]).map(x=>({r,s:+x.smp||0,q:pq(x),d:[x.d1,x.d2,x.d3].filter(Boolean),id:r.lokasi+' – '+idShort(r.lokasi)+' '+x.nbk,nb:x.nbk,ak:+x.akt||0,pl:+x.plan||0,hv:x.akt!=null||x.plan!=null})))}
+function gPM(a,f){const m={};a.forEach(x=>{const k=f(x)||'-',o=m[k]=m[k]||{k,n:0,s:0,q:0,ak:0,pl:0,hv:false};o.n++;o.s+=x.s;o.q+=x.q;o.ak+=x.ak||0;o.pl+=x.pl||0;if(x.hv)o.hv=true});return Object.values(m).map(o=>({...o,pr:o.s?o.q/o.s*100:0,vr:o.hv?o.pl-o.ak:null}))}
 const mi=a=>`<div class="mini">${a.map(x=>`<div><small>${x[0]}</small><b${x[2]?' style="font-size:16px"':''}>${x[1]}</b></div>`).join('')}</div>`,
 hero=(a,b,l1,l2)=>{const p=b?a/b*100:0;return `<div class="hero2"><div class="hp">${pie3d([{v:Math.min(a,b),c:'#c0262d'},{v:Math.max(b-a,0),c:'#3ecf8e'}])}</div><div class="hl"><div class="big"><b class="dred">${p.toFixed(2)}%</b><small>${l1}</small></div><div class="big"><b style="color:var(--ok)">${Math.max(100-p,0).toFixed(2)}%</b><small>${l2}</small></div></div></div>`},
 insH=a=>`<div class="card"><div class="lb">Insight keputusan</div>${a.map(i=>`<div class="ins">${esc(i)}</div>`).join('')}</div>`,
@@ -280,11 +281,11 @@ let dl='Verifikasi Proses';
 function lapTabs(){const sh={'Verifikasi Proses':'Verifikasi','Durasi Ambri/Sap':'Ambri/Sap','Result All by ID':'Result ID'};return `<div class="tabs">${['Verifikasi Proses','OS','IPQC','Premium','Durasi Ambri/Sap','Result All by ID'].map(v=>`<button class="chip ${dl===v?'on':''}" onclick="dl='${esc(v)}';render(true);dlh()">${sh[v]||v}</button>`).join('')}</div>`}
 function vDash(){return lapTabs()+(dl==='OS'?vDashOS():dl==='IPQC'?vDashIPQC():dl==='Premium'?vDashPM():dl==='Durasi Ambri/Sap'?vDashDA():dl==='Result All by ID'?vDashRA():vDashVP())}
 const sdv=a=>{const n=a.length;if(n<2)return 0;const m=a.reduce((s,x)=>s+x,0)/n;return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(n-1))};
-function vDashOS(){const a=osList(fr());if(!a.length)return dashFilter()+'<div class="card sub">Belum ada laporan OS (berat) pada filter ini.</div>'+shareCard();
+function osBlock(a){
 const n=a.length,bs=a.map(x=>x.b),avg=bs.reduce((s,x)=>s+x,0)/n,sd=sdv(bs),mn=Math.min(...bs),mx=Math.max(...bs),nd=new Set(a.map(x=>x.r.id)).size,ns=(x,y)=>x.k<y.k?-1:1;
 const row=(o,k)=>`<tr><td>${esc(k||o.k)}</td><td>${o.n}</td><td>${fB(o.avg)}</td><td>${fB(o.sd)}</td><td>${fB(o.mn)}–${fB(o.mx)}</td></tr>`,
 ot=(t,f,top,by,tot)=>`<div class="lb">${t}</div><div class="scroll"><table class="dtb cp"><tr><th></th><th>Sampel</th><th>Avg</th><th>Std Dev</th><th>Min–Maks</th></tr>${gOS(a,f).sort(by||ns).slice(0,top||99).map(o=>row(o)).join('')}${tot?row({n,avg,sd,mn,mx},'Total'):''}</table></div>`,
-pr=(k,m,c)=>m?`<tr><td>${esc(k)}</td><td>${m}</td><td class="c-l">${fP(c.L/m*100)}</td><td class="c-s">${fP(c.S/m*100)}</td><td class="c-u">${fP(c.U/m*100)}</td></tr>`:`<tr><td>${esc(k)}</td><td>0</td><td>–</td><td>–</td><td>–</td></tr>`,
+pr=(k,m,c)=>m?`<tr><td>${esc(k)}</td><td>${m}</td><td class="c-l">${fP(c.L/m*100)}</td><td class="${osc(c.S/m*100)}">${fP(c.S/m*100)}</td><td class="c-u">${fP(c.U/m*100)}</td></tr>`:`<tr><td>${esc(k)}</td><td>0</td><td>–</td><td>–</td><td>–</td></tr>`,
 R=(t,f,top,by,tot)=>`<div class="lb">${t}</div><div class="scroll"><table class="dtb cp"><tr><th></th><th>Sampel</th><th class="c-l">% Lower</th><th class="c-s">% Standar</th><th class="c-u">% Upper</th></tr>${gOS(a,f).sort(by||ns).slice(0,top||99).map(o=>pr(o.k,o.n,o.C.b)).join('')}${tot?pr('Total',n,cnt(a,'cb')):''}</table></div>`;
 const gl=gOS(a,x=>x.r.lokasi),ga=gl.slice().sort((x,y)=>y.avg-x.avg),gs=gl.slice().sort((x,y)=>y.sd-x.sd),gv=gOS(a,x=>x.r.verifikator),gb=gOS(a,x=>x.r.periode),T=cnt(a,'cb'),lk=OPT.lokasi.filter(l=>a.some(x=>x.r.lokasi===l));
 const I=[`Total ${nd} laporan, ${n} sampel ditimbang. Rata-rata (Avg) ${fB(avg)}, Std Deviasi ${fB(sd)}, koefisien variasi ${avg?(sd/avg*100).toFixed(1):0}%.`,`Sesuai standar ${fP(T.S/n*100)}, Lower ${fP(T.L/n*100)}, Upper ${fP(T.U/n*100)}.`,`Rentang berat ${fB(mn)} sampai ${fB(mx)} (selisih ${fB(mx-mn)}).`];
@@ -292,12 +293,17 @@ const ws=gl.slice().sort((x,y)=>x.C.b.S/x.n-y.C.b.S/y.n);if(ws.length>1)I.push(`
 if(ga.length>1){I.push(`Avg tertinggi ${ga[0].k} (${fB(ga[0].avg)}), terendah ${ga[ga.length-1].k} (${fB(ga[ga.length-1].avg)}), selisih ${fB(ga[0].avg-ga[ga.length-1].avg)}.`);I.push(`Paling tidak konsisten: ${gs[0].k} (Std Dev ${fB(gs[0].sd)}); paling konsisten: ${gs[gs.length-1].k} (${fB(gs[gs.length-1].sd)}).`)}
 if(gv.length>1)I.push('Antar verifikator: '+gv.map(o=>`${o.k} Avg ${fB(o.avg)}, Std Dev ${fB(o.sd)}`).join(' · ')+'.');
 if(gb.length>1)I.push('Antar batch: '+gb.map(o=>`${o.k} Avg ${fB(o.avg)}, Std Dev ${fB(o.sd)}`).join(' · ')+'.');
-return dashFilter()+`<div class="card"><div class="lb">Result Perbandingan · Berat</div>${lgd('Lower','Standar','Upper')}${lk.map(l=>`<div class="bg"><b>${l}</b>${bar(cnt(a.filter(x=>x.r.lokasi===l),'cb'))}</div>`).join('')}${TOT?`<div class="bg"><b>Total</b>${bar(T)}</div>`:''}
+return {h:`<div class="card"><div class="lb">OS · Berat</div>${mi([['Rata-rata (Avg)',fB(avg)],['Std Deviasi',fB(sd)],['Min – Maks',fB(mn)+' – '+fB(mx),1],['Koef. Variasi',(avg?sd/avg*100:0).toFixed(1)+'%']])}</div>
+<div class="card"><div class="lb">Result Perbandingan · Berat</div>${lgd('Lower','Standar','Upper')}${lk.map(l=>`<div class="bg"><b>${l}</b>${bar(cnt(a.filter(x=>x.r.lokasi===l),'cb'))}</div>`).join('')}${TOT?`<div class="bg"><b>Total</b>${bar(T)}</div>`:''}
 ${R('% per Lokasi',x=>x.r.lokasi,0,0,TOT)}${R('% per Batch',x=>x.r.periode)}${R('% per Verifikator',x=>x.r.verifikator)}${R('% per ID / NBK (maks 8, % Standar terendah)',x=>x.r.lokasi+' – '+idShort(x.r.lokasi)+' '+x.r.idn,8,(x,y)=>x.C.b.S/x.n-y.C.b.S/y.n)}</div>
-<div class="card"><div class="lb">OS · Berat</div>${mi([['Jumlah Laporan',nd],['Sampel Ditimbang',n],['Rata-rata (Avg)',fB(avg)],['Std Deviasi',fB(sd)],['Min – Maks',fB(mn)+' – '+fB(mx),1],['Koef. Variasi',(avg?sd/avg*100:0).toFixed(1)+'%']])}</div>
 <div class="card">${ot('Perbandingan per Lokasi',x=>x.r.lokasi,0,0,TOT)}${ot('Per Batch',x=>x.r.periode)}${ot('Per Verifikator',x=>x.r.verifikator)}${ot('ID / NBK dengan Std Dev tertinggi (maks 8)',x=>x.r.lokasi+' – '+idShort(x.r.lokasi)+' '+x.r.idn,8,(x,y)=>y.sd-x.sd)}</div>
-<div class="card"><div class="lb">Tren rata-rata berat harian</div>${lt(daily(a,v=>v.reduce((s,x)=>s+x.b,0)/v.length),2)}<div class="lb">Tren Std Deviasi harian</div>${lt(daily(a,v=>sdv(v.map(x=>x.b))),2,1)}</div>`+insH(I)+shareCard()}
-function vDashIPQC(){const a=osList(fr());if(!a.length)return dashFilter()+'<div class="card sub">Belum ada laporan IPQC pada filter ini.</div>'+shareCard();
+<div class="card"><div class="lb">Tren rata-rata berat harian</div>${lt(daily(a,v=>v.reduce((s,x)=>s+x.b,0)/v.length),2)}<div class="lb">Tren Std Deviasi harian</div>${lt(daily(a,v=>sdv(v.map(x=>x.b))),2,1)}</div>`,I}}
+
+function vDashOS(){const a=osList(fr());if(!a.length)return dashFilter()+'<div class="card sub">Belum ada laporan OS (berat) pada filter ini.</div>'+shareCard();
+  if(OPT.lokasi.length<2){const o=osBlock(a);return dashFilter()+o.h+insH(o.I)+shareCard()}
+  const g1=a.filter(x=>x.r.lokasi!=='BTR'),g2=a.filter(x=>x.r.lokasi==='BTR'),hd=(n,s)=>`<div class="sec" style="--c:#c9a24b">${n} <small>${s}</small></div>`;
+  return dashFilter()+(g1.length?hd('MGT · AREA 2 · AREA 4','standar berat 1,90 – 2,10')+osBlock(g1).h:'')+(g2.length?hd('BTR','standar berat 1,66 – 1,84')+osBlock(g2).h:'')+insH(osBlock(a).I)+shareCard()}
+function ipqcParts(a){
 const n=a.length,vis=a.filter(x=>x.v.length).length,pv=vis/n*100,nd=new Set(a.map(x=>x.r.id)).size,UH=ms(a.filter(x=>x.h!=null).map(x=>x.h)),UB=ms(a.filter(x=>x.u!=null).map(x=>x.u)),ns=(x,y)=>x.k<y.k?-1:1,lk=OPT.lokasi.filter(l=>a.some(x=>x.r.lokasi===l)),sdn=o=>((o.uh.length?o.C.h.S/o.uh.length:1)+(o.ub.length?o.C.u.S/o.ub.length:1))/2;
 const p3=(c,m)=>m?`<td class="c-l">${f1(c.L/m*100)}</td><td class="c-s">${f1(c.S/m*100)}</td><td class="c-u">${f1(c.U/m*100)}</td>`:'<td>–</td><td>–</td><td>–</td>',uc=m=>m.n?`<td>${fB(m.avg)}</td><td>${fB(m.sd)}</td>`:'<td>–</td><td>–</td>',
 pt=(t,f,top,by,tot)=>`<div class="lb">${t}</div><div class="scroll"><table class="dtb cp p6"><tr><th rowspan="2"></th><th colspan="3" class="hu">UH</th><th colspan="3" class="hb">UB</th></tr><tr><th class="c-l">Kecil</th><th class="c-s">Std</th><th class="c-u">Besar</th><th class="c-l">Kecil</th><th class="c-s">Std</th><th class="c-u">Besar</th></tr>${gOS(a,f).sort(by||ns).slice(0,top||99).map(o=>`<tr><td>${esc(o.k)}</td>${p3(o.C.h,o.uh.length)}${p3(o.C.u,o.ub.length)}</tr>`).join('')}${tot?`<tr><td>Total</td>${p3(cnt(a,'ch'),UH.n)}${p3(cnt(a,'cu'),UB.n)}</tr>`:''}</table></div>`,
@@ -307,29 +313,35 @@ it=(t,f,top,tot)=>`<div class="lb">${t}</div><div class="scroll"><table class="d
 tr=(t,f,z,d)=>{const b=a.filter(f);return b.length?`<div class="lb">${t}</div>${lt(daily(b,z),d,1)}`:''};
 const av=vzL?a.filter(x=>x.r.lokasi===vzL):a,dm={};av.forEach(x=>x.v.forEach(d=>dm[d]=(dm[d]||0)+1));const dr2=Object.entries(dm).sort((x,y)=>y[1]-x[1]),gl=gOS(a,x=>x.r.lokasi),gv=gOS(a,x=>x.r.verifikator),gp=gl.slice().sort((x,y)=>y.pv-x.pv),cH=cnt(a,'ch'),cU=cnt(a,'cu');
 const I=[`Total ${nd} laporan, ${n} sampel.`];
-if(UH.n)I.push(`UH: Avg ${fB(UH.avg)}, Sd UH ${fB(UH.sd)}. Standar ${fP(cH.S/UH.n*100)}, Kecil ${fP(cH.L/UH.n*100)}, Besar ${fP(cH.U/UH.n*100)}.`);
-if(UB.n)I.push(`UB: Avg ${fB(UB.avg)}, Sd UB ${fB(UB.sd)}. Standar ${fP(cU.S/UB.n*100)}, Kecil ${fP(cU.L/UB.n*100)}, Besar ${fP(cU.U/UB.n*100)}.`);
+if(!MULTI&&UH.n)I.push(`UH: Avg ${fB(UH.avg)}, Sd UH ${fB(UH.sd)}. Standar ${fP(cH.S/UH.n*100)}, Kecil ${fP(cH.L/UH.n*100)}, Besar ${fP(cH.U/UH.n*100)}.`);
+if(!MULTI&&UB.n)I.push(`UB: Avg ${fB(UB.avg)}, Sd UB ${fB(UB.sd)}. Standar ${fP(cU.S/UB.n*100)}, Kecil ${fP(cU.L/UB.n*100)}, Besar ${fP(cU.U/UB.n*100)}.`);
 [['UH','h','U','uh'],['UB','u','B','ub']].forEach(([nm,c,k,l])=>{const g=gl.filter(o=>o[l].length).sort((x,y)=>x.C[c].S/x[l].length-y.C[c].S/y[l].length);if(g.length>1)I.push(`${nm}: % Standar terendah ${g[0].k} (${fP(g[0].C[c].S/g[0][l].length*100)}), tertinggi ${g[g.length-1].k} (${fP(g[g.length-1].C[c].S/g[g.length-1][l].length*100)}).`)});
 I.push(`Visual: ${vis} dari ${n} rokok (${pv.toFixed(2)}%) defect/temuan, ${n-vis} rokok (${(100-pv).toFixed(2)}%) tanpa defect. Status: ${stat(pv)}`);
 if(gp.length>1&&gp[0].vis)I.push(`Visual tertinggi di ${gp[0].k} (${gp[0].pv.toFixed(1)}%), terendah ${gp[gp.length-1].k} (${gp[gp.length-1].pv.toFixed(1)}%).`);
 if(dr2[0])I.push(`Visual paling sering${vzL?' di '+vzL:''}: ${dr2[0][0]} (${dr2[0][1]} rokok, ${(dr2[0][1]/(av.length||1)*100).toFixed(1)}%). Prioritaskan perbaikan di sini.`);
 if(gv.length>1)I.push('Visual antar verifikator: '+gv.map(o=>`${o.k} ${o.pv.toFixed(1)}%`).join(' · ')+'.');
 const idF=x=>x.r.lokasi+' – '+idShort(x.r.lokasi)+' '+x.r.idn;I.sort((x,y)=>(/^(Visual|Total)/.test(x)?0:1)-(/^(Visual|Total)/.test(y)?0:1));
-return dashFilter()+tnkSum(a)+`<div class="sec" style="--c:#8b5cf6">Visual</div><div class="sd" style="--c:#8b5cf6">
+return {vis:`<div class="sec" style="--c:#8b5cf6">Visual</div><div class="sd" style="--c:#8b5cf6">
 <div class="card">${hero(vis,n,'Rokok defect / Temuan','Rokok tanpa defect / Visual')}${mi([['Jumlah Laporan',nd],['Rokok Diperiksa',n],['Rokok Defect',vis],['Rokok Tanpa Defect',n-vis],['Total Temuan Visual',a.reduce((s,x)=>s+x.v.length,0)]])}</div>
 <div class="card">${it('Visual · perbandingan per Lokasi',x=>x.r.lokasi,0,TOT)}${it('Per Batch',x=>x.r.periode)}${it('Per Verifikator',x=>x.r.verifikator)}</div>
 <div class="card"><div class="lb">Visual terbanyak · pilih Lokasi</div><div class="g5">${['',...OPT.lokasi].map(l=>`<button class="chip ${vzL===l?'on':''}" onclick="vzL='${l}';render(true)">${l||'Semua'}</button>`).join('')}</div>${av.length?sbars(dr2.slice(0,10).map(([k,c])=>({k,a:c,b:av.length})),'Temuan','Rokok','var(--bad)','var(--ok)'):'<div class="sub">Tidak ada data pada lokasi ini.</div>'}<div class="lb">Visual × Lokasi (jumlah rokok)</div>${dmx(a.map(x=>({d:x.v,l:x.r.lokasi,w:1})))}</div>
-<div class="card"><div class="lb">Tren % sampel ada visual harian</div>${lt(daily(a,v=>v.filter(x=>x.v.length).length/v.length*100),1,1)}</div></div>
-<div class="sec" style="--c:#1f9d8a">Diameter · UH &amp; UB</div><div class="sd" style="--c:#1f9d8a">
-<div class="card">${lgd('Kecil','Standar','Besar')}${mi([['Jumlah Laporan',nd],['Sampel Diperiksa',n],['Avg UH',UH.n?fB(UH.avg):'–'],['Sd UH',UH.n?fB(UH.sd):'–'],['Avg UB',UB.n?fB(UB.avg):'–'],['Sd UB',UB.n?fB(UB.sd):'–']])}
+<div class="card"><div class="lb">Tren % sampel ada visual harian</div>${lt(daily(a,v=>v.filter(x=>x.v.length).length/v.length*100),1,1)}</div></div>`,dia:`<div class="sec" style="--c:#1f9d8a">Diameter · UH &amp; UB</div><div class="sd" style="--c:#1f9d8a">
+<div class="card">${lgd('Kecil','Standar','Besar')}${MULTI?'':mi([['Jumlah Laporan',nd],['Sampel Diperiksa',n],['Avg UH',UH.n?fB(UH.avg):'–'],['Sd UH',UH.n?fB(UH.sd):'–'],['Avg UB',UB.n?fB(UB.avg):'–'],['Sd UB',UB.n?fB(UB.sd):'–']])}
 <div class="bg bg2"><span></span><b class="hu2">UH</b><b class="hb2">UB</b></div>${lk.map(l=>{const s=a.filter(x=>x.r.lokasi===l);return `<div class="bg bg2"><b>${l}</b>${bar(cnt(s,'ch'))}${bar(cnt(s,'cu'))}</div>`}).join('')}<div class="bg bg2"><b>Total</b>${bar(cH)}${bar(cU)}</div></div>
 <div class="card">${pt('% Kategori per Lokasi',x=>x.r.lokasi,0,0,TOT)}${pt('Per Batch',x=>x.r.periode)}${pt('Per Verifikator',x=>x.r.verifikator)}</div>
-<div class="card">${st('Statistik per Lokasi',x=>x.r.lokasi,0,0,TOT)}${st('Per Batch',x=>x.r.periode)}${st('Per Verifikator',x=>x.r.verifikator)}</div>
-<div class="card">${tr('Tren rata-rata UH harian',x=>x.h!=null,v=>ms(v.filter(x=>x.h!=null).map(x=>x.h)).avg,2)}${tr('Tren rata-rata UB harian',x=>x.u!=null,v=>ms(v.filter(x=>x.u!=null).map(x=>x.u)).avg,2)}</div></div>
-`+`<div class="sec" style="--c:#c0262d">Hasil per ID / NBK</div><div class="sd" style="--c:#c0262d"><div class="card">${rkCtl()}${tnkRank(a)}</div><div class="card">${it('ID / NBK visual tertinggi (maks 8)',idF,8)}${pt('Per ID / NBK (maks 8, % Standar terendah)',idF,8,(x,y)=>sdn(x)-sdn(y))}${st('Per ID / NBK (maks 8)',idF,8)}</div></div>`+insH(I)+shareCard()}
+${MULTI?'':`<div class="card">${st('Statistik per Lokasi',x=>x.r.lokasi,0,0,TOT)}${st('Per Batch',x=>x.r.periode)}${st('Per Verifikator',x=>x.r.verifikator)}</div>`}
+<div class="card">${MULTI?'':`${tr('Tren rata-rata UH harian',x=>x.h!=null,v=>ms(v.filter(x=>x.h!=null).map(x=>x.h)).avg,2)}${tr('Tren rata-rata UB harian',x=>x.u!=null,v=>ms(v.filter(x=>x.u!=null).map(x=>x.u)).avg,2)}`}${tr('Tren % UH onspec (Standar) harian',x=>x.ch,v=>v.filter(x=>x.ch==='S').length/v.length*100,1)}${tr('Tren % UB onspec (Standar) harian',x=>x.cu,v=>v.filter(x=>x.cu==='S').length/v.length*100,1)}</div></div>
+`,id:`<div class="sec" style="--c:#c0262d">Hasil per ID / NBK</div><div class="sd" style="--c:#c0262d"><div class="card">${rkCtl()}${tnkRank(a)}</div><div class="card">${it('ID / NBK visual tertinggi (maks 8)',idF,8)}${pt('Per ID / NBK (maks 8, % Standar terendah)',idF,8,(x,y)=>sdn(x)-sdn(y))}${MULTI?'':st('Per ID / NBK (maks 8)',idF,8)}</div></div>`,I}}
+
+function visByLok(a){const rs=OPT.lokasi.filter(l=>a.some(x=>x.r.lokasi===l)).map(l=>{const T=tnk(a.filter(x=>x.r.lokasi===l));return `<tr><td>${esc(l)}</td><td>${T.n}</td><td class="${cc(T.vis,10)}">${nk(T.vis)}</td><td class="tp">${T.top.map(z=>esc(z.d)+' <b>'+nk(z.v)+'</b>').join(' · ')||'–'}</td></tr>`}).join('');
+  return `<div class="card"><div class="lb">TNK Visual per Lokasi · Top 5 defect</div>${tbx(`<tr><th>Lokasi</th><th>Sampel</th><th>TNK Vis</th><th>Top 5 defect</th></tr>${rs}`)}</div>`}
+function vDashIPQC(){const a=osList(fr());if(!a.length)return dashFilter()+'<div class="card sub">Belum ada laporan IPQC pada filter ini.</div>'+shareCard();
+  if(!(OPT.lokasi.length>1&&!flt.lokasi)){const p=ipqcParts(a);return dashFilter()+tnkSum(a)+p.vis+p.dia+p.id+insH(p.I)+shareCard()}
+  const g1=a.filter(x=>x.r.lokasi!=='BTR'),g2=a.filter(x=>x.r.lokasi==='BTR'),pa=ipqcParts(a),dg=(g,n)=>g.length?ipqcParts(g).dia.replace('Diameter · UH &amp; UB','Diameter · UH &amp; UB · '+n):'';
+  return dashFilter()+tnkSum(a,1)+pa.vis.replace('<div class="sd" style="--c:#8b5cf6">','<div class="sd" style="--c:#8b5cf6">'+visByLok(a))+dg(g2,'BTR')+dg(g1,'MGT · AREA 2 · AREA 4')+pa.id+insH(pa.I)+shareCard()}
 function vDashPM(){const a=pmList(fr());if(!a.length)return dashFilter()+'<div class="card sub">Belum ada laporan Premium pada filter ini.</div>'+shareCard();
 const n=a.length,S=a.reduce((s,x)=>s+x.s,0),Q=a.reduce((s,x)=>s+x.q,0),pr=S?Q/S*100:0,nd=new Set(a.map(x=>x.r.id)).size;
-const pt=(t,f,top)=>`<div class="lb">${t}</div><div class="scroll" style="max-height:60vh;overflow:auto"><table class="dtb"><tr><th></th><th>MPP</th><th>Sampel</th><th>Reject</th><th>% Reject</th></tr>${gPM(a,f).sort((x,y)=>y.pr-x.pr).slice(0,top||99).map(o=>`<tr><td>${esc(o.k)}</td><td>${o.n}</td><td>${o.s}</td><td>${o.q}</td><td class="${sev(o.pr)}">${o.pr.toFixed(1)}%</td></tr>`).join('')}</table></div>`;
+const pt=(t,f,top,vp)=>`<div class="lb">${t}</div><div class="scroll" style="max-height:60vh;overflow:auto"><table class="dtb cp p6"><tr><th></th><th>MPP</th><th>Sampel</th><th>Reject</th><th>%<br>Reject</th>${vp?'<th>Var<br>Prem</th>':''}</tr>${gPM(a,f).sort((x,y)=>y.pr-x.pr).slice(0,top||99).map(o=>`<tr><td>${esc(o.k)}</td><td>${o.n}</td><td>${o.s}</td><td>${o.q}</td><td class="${sev(o.pr)}">${o.pr.toFixed(1)}%</td>${vp?`<td>${o.vr==null?'–':(o.vr>0?'+':'')+o.vr}</td>`:''}</tr>`).join('')}</table></div>`;
 const dm={};a.forEach(x=>x.d.forEach(d=>dm[d]=(dm[d]||0)+x.q));const dr2=Object.entries(dm).sort((x,y)=>y[1]-x[1]),gl=gPM(a,x=>x.r.lokasi).sort((x,y)=>y.pr-x.pr),gi=gPM(a,x=>x.id).filter(o=>o.q>0).sort((x,y)=>y.pr-x.pr);
 const I=[`Total ${nd} laporan, ${n} MPP (NBK/ID), ${S} sampel. Qty Reject ${Q} (${pr.toFixed(2)}%). Status: ${stat(pr)}`];
 if(gl[0]&&gl[0].q)I.push(`Lokasi reject tertinggi: ${gl[0].k} (${gl[0].pr.toFixed(2)}%, ${gl[0].q}/${gl[0].s}).`);
@@ -337,7 +349,7 @@ if(gi[0])I.push(`NBK/ID reject tertinggi: ${gi[0].k} (${gi[0].pr.toFixed(1)}%, $
 if(dr2[0])I.push(`Defect dominan: ${dr2[0][0]} (menyertai ${dr2[0][1]} qty reject, ${Q?(dr2[0][1]/Q*100).toFixed(0):0}% dari total). Prioritaskan perbaikan di sini.`);
 const cnt=a.filter(x=>x.q>0).length;I.push(`${cnt} dari ${n} MPP memiliki reject (${(cnt/n*100).toFixed(0)}%).`);
 return dashFilter()+`<div class="card"><div class="lb">Premium · Reject</div>${hero(Q,S,'Reject','Sesuai')}${mi([['Jumlah Laporan',nd],['MPP',n],['Total Sampel',S],['Qty Reject',Q]])}</div>
-<div class="card">${pt('Per Lokasi',x=>x.r.lokasi)}${pt('Per Blok',x=>x.r.lokasi+' – Blok '+x.r.blok)}${idCtl()}${pt('NBK/ID reject tertinggi'+(pmTop?' (maks '+pmTop+')':' (semua)'),x=>x.id,pmTop||99999)}</div>
+<div class="card">${pt('Per Lokasi',x=>x.r.lokasi)}${pt('Per Blok',x=>x.r.lokasi+' – Blok '+x.r.blok)}${idCtl()}${pt('NBK/ID reject tertinggi'+(pmTop?' (maks '+pmTop+')':' (semua)'),x=>x.id,pmTop||99999,1)}</div>
 ${pmDmCard(a)}
 <div class="card"><div class="lb">Tren % reject harian</div>${lt(daily(a,v=>{const s=v.reduce((t,x)=>t+x.s,0);return s?v.reduce((t,x)=>t+x.q,0)/s*100:0}),2,1)}</div>`+insH(I)+shareCard()}
 let pmTop=8,daM='Lokasi',daH='',daW=0,daLk=CFG.loc||'MGT',daId='';
