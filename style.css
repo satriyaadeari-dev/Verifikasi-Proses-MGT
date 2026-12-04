@@ -127,7 +127,9 @@ main.cmp{padding:4px 10px}.cmp .card{padding:10px;margin-bottom:8px;border-radiu
 .dtb.fx{table-layout:fixed;width:100%}.dtb.fx th,.dtb.fx td{padding:5px 0;font-size:9px;line-height:1.15;white-space:nowrap;min-width:0;text-align:center}.dtb.fx th{font-size:8px;white-space:normal}
 .dtb.fx th:first-child,.dtb.fx td:first-child{width:12%;text-align:left;padding-left:3px;white-space:normal;word-break:break-all}
 
-.dtb.bd{border:1px solid var(--mu)}
-.dtb.bd th,.dtb.bd td{border:1px solid var(--ln)}
-.dtb.bd th{background:var(--sf2)}
-.dtb.bd tr:first-child th{border-bottom:1px solid var(--mu)}
+.dtb.hs{border-collapse:separate;border-spacing:0;border-top:1px solid var(--mu);border-left:1px solid var(--mu)}
+.dtb.hs th,.dtb.hs td{border:0;border-right:1px solid var(--ln);border-bottom:1px solid var(--ln)}
+.dtb.hs th{background:var(--sf2);box-sizing:border-box;height:22px;position:sticky;z-index:3}
+.dtb.hs tr:first-child th{top:0}
+.dtb.hs tr:nth-child(2) th{top:22px}
+.dtb.hs tr:nth-child(2) th:first-child{text-align:center;padding-left:0;word-break:normal}
